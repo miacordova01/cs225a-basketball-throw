@@ -1,7 +1,7 @@
 # CS225a Basketball Throw — Rizon4s
 
 A Flexiv Rizon 4s robotic arm simulation that throws a basketball into a hoop.
-Built on the Stanford CS225a project framework (SAI robotics libraries).
+SAI robotics libraries).
 
 ## What it does
 
