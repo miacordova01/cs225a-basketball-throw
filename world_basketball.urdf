@@ -1,0 +1,392 @@
+<?xml version="1.0" ?>
+
+<!-- ========================================================================
+     Basketball Throw World
+     - Rizon4s arm with 4-finger gripper at origin
+     - Basketball: dynamic sphere, NBA regulation (r=0.12m, m=0.62kg)
+     - Hoop: static, center at (4.0, 0.0, 3.05) — NBA standard height
+     - Court floor, backboard, pole assembly
+     Ball gripped at (0,0,0.13) from flange; simviz tracks position.
+     Hoop inner diameter 0.456m — ball (d=0.24m) can pass through center.
+     ======================================================================== -->
+
+<world name="basketball_world" gravity="0.0 0.0 -9.81">
+
+  <!-- ===================== ROBOT ===================== -->
+  <robot name="Rizon4s">
+    <model dir="${ROBOT_FILES_FOLDER}" path="Rizon4s_gripper.urdf" name="Rizon4s" />
+    <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
+  </robot>
+
+  <!-- ===================== BASKETBALL ===================== -->
+  <!-- NBA: circumference 74.9cm → radius 0.119m ≈ 0.12m, mass 0.623kg -->
+  <!-- Initial position will be overridden by simviz to match gripper EE  -->
+  <dynamic_object name="Basketball">
+    <origin xyz="0.4 0.0 1.6" rpy="0 0 0" />
+    <inertial>
+      <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
+      <mass value="0.623" />
+      <!-- Hollow sphere: I = (2/3)*m*r^2 = (2/3)*0.623*0.0144 = 0.00597 -->
+      <inertia ixx="0.00597" iyy="0.00597" izz="0.00597"
+               ixy="0" ixz="0" iyz="0" />
+    </inertial>
+    <visual>
+      <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
+      <geometry>
+        <sphere radius="0.12" />
+      </geometry>
+      <material name="basketball_orange">
+        <color rgba="0.93 0.47 0.09 1.0" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
+      <geometry>
+        <sphere radius="0.12" />
+      </geometry>
+    </collision>
+  </dynamic_object>
+
+  <!-- ===================== HOOP ASSEMBLY ===================== -->
+  <!-- All hoop geometry is static. Hoop center: (4.0, 0.0, 3.05) -->
+
+  <!-- Support Pole: 4.5m behind hoop center, floor to 2.75m -->
+  <static_object name="HoopPole">
+    <origin xyz="4.55 0.0 1.375" rpy="0 0 0" />
+    <visual>
+      <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.10 0.10 2.75" />
+      </geometry>
+      <material name="pole_silver">
+        <color rgba="0.65 0.65 0.65 1.0" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.10 0.10 2.75" />
+      </geometry>
+    </collision>
+  </static_object>
+
+  <!-- Horizontal support arm from pole to backboard -->
+  <static_object name="HoopArm">
+    <origin xyz="4.325 0.0 2.76" rpy="0 0 0" />
+    <visual>
+      <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.55 0.08 0.08" />
+      </geometry>
+      <material name="arm_silver">
+        <color rgba="0.65 0.65 0.65 1.0" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.55 0.08 0.08" />
+      </geometry>
+    </collision>
+  </static_object>
+
+  <!-- Backboard: positioned behind hoop (NBA: 1.83m × 1.07m) -->
+  <static_object name="Backboard">
+    <origin xyz="4.25 0.0 3.30" rpy="0 0 0" />
+    <visual>
+      <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.05 1.83 1.07" />
+      </geometry>
+      <material name="backboard_white">
+        <color rgba="0.95 0.95 0.95 0.85" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.05 1.83 1.07" />
+      </geometry>
+    </collision>
+  </static_object>
+
+  <!-- Target box painted on backboard (visual only) -->
+  <static_object name="BackboardTarget">
+    <origin xyz="4.22 0.0 3.15" rpy="0 0 0" />
+    <visual>
+      <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.01 0.59 0.45" />
+      </geometry>
+      <material name="target_red">
+        <color rgba="1.0 0.1 0.1 0.8" />
+      </material>
+    </visual>
+    <!-- No collision — visual guide only -->
+  </static_object>
+
+  <!-- ===== RIM: 8 posts approximating a circular ring =====
+       Hoop center: (4.0, 0, 3.05), inner radius = 0.228m
+       Posts at every 45° around the circumference
+       r=0.228m, post size = 0.028×0.028×0.028
+       Ball (r=0.12m) fits through if center within 0.108m of hoop center.
+  ===== -->
+
+  <!-- 0°: +X side -->
+  <static_object name="Rim0">
+    <origin xyz="4.228 0.0 3.05" rpy="0 0 0" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+      <material name="rim_orange"><color rgba="0.93 0.47 0.09 1.0" /></material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+    </collision>
+  </static_object>
+
+  <!-- 45°: +X+Y -->
+  <static_object name="Rim45">
+    <origin xyz="4.161 0.161 3.05" rpy="0 0 0" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+      <material name="rim_orange" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+    </collision>
+  </static_object>
+
+  <!-- 90°: +Y side -->
+  <static_object name="Rim90">
+    <origin xyz="4.0 0.228 3.05" rpy="0 0 0" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+      <material name="rim_orange" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+    </collision>
+  </static_object>
+
+  <!-- 135°: -X+Y -->
+  <static_object name="Rim135">
+    <origin xyz="3.839 0.161 3.05" rpy="0 0 0" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+      <material name="rim_orange" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+    </collision>
+  </static_object>
+
+  <!-- 180°: -X side (nearest the robot) -->
+  <static_object name="Rim180">
+    <origin xyz="3.772 0.0 3.05" rpy="0 0 0" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+      <material name="rim_orange" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+    </collision>
+  </static_object>
+
+  <!-- 225°: -X-Y -->
+  <static_object name="Rim225">
+    <origin xyz="3.839 -0.161 3.05" rpy="0 0 0" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+      <material name="rim_orange" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+    </collision>
+  </static_object>
+
+  <!-- 270°: -Y side -->
+  <static_object name="Rim270">
+    <origin xyz="4.0 -0.228 3.05" rpy="0 0 0" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+      <material name="rim_orange" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+    </collision>
+  </static_object>
+
+  <!-- 315°: +X-Y -->
+  <static_object name="Rim315">
+    <origin xyz="4.161 -0.161 3.05" rpy="0 0 0" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+      <material name="rim_orange" />
+    </visual>
+    <collision>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.028 0.028 0.028" /></geometry>
+    </collision>
+  </static_object>
+
+  <!-- ===== Rim arc segments connecting the posts (visual only, no collision) ===== -->
+  <!-- These are thin boxes spanning between adjacent posts to look like a ring -->
+  <static_object name="RimArc_0_45">
+    <origin xyz="4.194 0.081 3.047" rpy="0 0 0.7854" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.228 0.020 0.014" /></geometry>
+      <material name="rim_orange" />
+    </visual>
+  </static_object>
+  <static_object name="RimArc_45_90">
+    <origin xyz="4.081 0.194 3.047" rpy="0 0 0.2618" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.228 0.020 0.014" /></geometry>
+      <material name="rim_orange" />
+    </visual>
+  </static_object>
+  <static_object name="RimArc_90_135">
+    <origin xyz="3.919 0.194 3.047" rpy="0 0 -0.2618" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.228 0.020 0.014" /></geometry>
+      <material name="rim_orange" />
+    </visual>
+  </static_object>
+  <static_object name="RimArc_135_180">
+    <origin xyz="3.806 0.081 3.047" rpy="0 0 -0.7854" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.228 0.020 0.014" /></geometry>
+      <material name="rim_orange" />
+    </visual>
+  </static_object>
+  <static_object name="RimArc_180_225">
+    <origin xyz="3.806 -0.081 3.047" rpy="0 0 0.7854" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.228 0.020 0.014" /></geometry>
+      <material name="rim_orange" />
+    </visual>
+  </static_object>
+  <static_object name="RimArc_225_270">
+    <origin xyz="3.919 -0.194 3.047" rpy="0 0 0.2618" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.228 0.020 0.014" /></geometry>
+      <material name="rim_orange" />
+    </visual>
+  </static_object>
+  <static_object name="RimArc_270_315">
+    <origin xyz="4.081 -0.194 3.047" rpy="0 0 -0.2618" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.228 0.020 0.014" /></geometry>
+      <material name="rim_orange" />
+    </visual>
+  </static_object>
+  <static_object name="RimArc_315_0">
+    <origin xyz="4.194 -0.081 3.047" rpy="0 0 -0.7854" />
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0" />
+      <geometry><box size="0.228 0.020 0.014" /></geometry>
+      <material name="rim_orange" />
+    </visual>
+  </static_object>
+
+  <!-- ===================== COURT FLOOR ===================== -->
+  <static_object name="CourtFloor">
+    <origin xyz="2.5 0.0 -0.05" rpy="0 0 0" />
+    <visual>
+      <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
+      <geometry>
+        <box size="10.0 6.0 0.10" />
+      </geometry>
+      <material name="court_maple">
+        <color rgba="0.78 0.60 0.22 1.0" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
+      <geometry>
+        <box size="10.0 6.0 0.10" />
+      </geometry>
+    </collision>
+  </static_object>
+
+  <!-- Robot base table/pedestal -->
+  <static_object name="RobotPedestal">
+    <origin xyz="0.0 0.0 -0.25" rpy="0 0 0" />
+    <visual>
+      <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.3 0.3 0.40" />
+      </geometry>
+      <material name="pedestal_grey">
+        <color rgba="0.4 0.4 0.4 1.0" />
+      </material>
+    </visual>
+    <collision>
+      <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
+      <geometry>
+        <box size="0.3 0.3 0.40" />
+      </geometry>
+    </collision>
+  </static_object>
+
+  <!-- ===================== LIGHTING ===================== -->
+  <light name="light1" type="directional">
+    <position xyz="1.0 -4.0 6.0" />
+    <lookat xyz="3.0 0.0 2.0" />
+  </light>
+
+  <light name="light2" type="directional">
+    <position xyz="1.0 4.0 6.0" />
+    <lookat xyz="3.0 0.0 2.0" />
+  </light>
+
+  <light name="light3" type="directional">
+    <position xyz="-2.0 0.0 4.0" />
+    <lookat xyz="2.0 0.0 1.5" />
+  </light>
+
+  <!-- ===================== CAMERAS ===================== -->
+  <!-- Side view: see both robot and hoop -->
+  <camera name="camera_fixed">
+    <position xyz="-1.5 -5.0 3.5" />
+    <vertical xyz="0.0 0.0 1.0" />
+    <lookat xyz="2.5 0.0 2.5" />
+  </camera>
+
+  <!-- Top-down view of hoop -->
+  <camera name="camera_top">
+    <position xyz="4.0 0.0 6.0" />
+    <vertical xyz="1.0 0.0 0.0" />
+    <lookat xyz="4.0 0.0 3.05" />
+  </camera>
+
+  <!-- Follow view from behind robot -->
+  <camera name="camera_behind">
+    <position xyz="-2.0 0.0 2.5" />
+    <vertical xyz="0.0 0.0 1.0" />
+    <lookat xyz="2.0 0.0 2.0" />
+  </camera>
+
+</world>

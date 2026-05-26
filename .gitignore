@@ -1,0 +1,17 @@
+# Redis persistence
+dump.rdb
+
+# Build outputs
+build/
+*.o
+*.a
+*.dylib
+*.so
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+*.swp
