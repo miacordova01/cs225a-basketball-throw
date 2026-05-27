@@ -15,3 +15,7 @@ build/
 .vscode/
 .idea/
 *.swp
+logs/
+__pycache__/
+  
+*.pyc

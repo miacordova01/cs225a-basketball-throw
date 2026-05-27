@@ -12,15 +12,22 @@
  *  5. Score detection: checks if ball passes through hoop center.
  *
  * Build: see CMakeLists.txt
- * Run:   ./simviz_basketball   (then launch controller_basketball in another terminal)
+ * Run:   ~/cs225_wd/cs225a/bin/basket/simviz_basket
+ *        (then launch ~/cs225_wd/cs225a/bin/basket/controller_basket
+ *        in another terminal)
  */
 
 #include <math.h>
 #include <signal.h>
+#include <fstream>
 #include <iostream>
 #include <mutex>
 #include <string>
 #include <thread>
+#include <filesystem>
+#include <iomanip>
+#include <sstream>
+#include <ctime>
 
 #include "SaiGraphics.h"
 #include "SaiModel.h"
@@ -32,6 +39,23 @@
 
 using namespace Eigen;
 using namespace std;
+namespace fs = std::filesystem;
+
+static const string RELEASE_TRIGGER_KEY  = BALL_RELEASE_KEY;
+static const string RELEASE_POSITION_KEY = "sai::sim::basketball::release_position";
+static const string RELEASE_VELOCITY_KEY = "sai::sim::basketball::release_velocity";
+static const Vector3d PARKED_BALL_POSITION(0.0, 0.0, -10.0);
+static const Vector3d GRAVITY(0.0, 0.0, -9.81);
+
+static string safeRedisGet(SaiCommon::RedisClient& redis_client,
+                           const string& key,
+                           const string& fallback) {
+    try {
+        return redis_client.get(key);
+    } catch (const runtime_error&) {
+        return fallback;
+    }
+}
 
 // ─── Globals ──────────────────────────────────────────────────────────────────
 bool fSimulationRunning = true;
@@ -65,6 +89,17 @@ static const double SCORE_RADIUS = HOOP_INNER_RADIUS - BALL_RADIUS;  // 0.108m
 
 // Offset from flange to ball centre when gripped (in flange local frame)
 static const Vector3d BALL_IN_FLANGE(0.0, 0.0, 0.13);
+
+static string makeLogPath(const string& stem) {
+    const fs::path log_dir = fs::path(BASKETBALL_FOLDER) / "logs";
+    fs::create_directories(log_dir);
+
+    const time_t now = time(nullptr);
+    tm local_tm = *localtime(&now);
+    ostringstream name;
+    name << stem << "_" << put_time(&local_tm, "%Y%m%d_%H%M%S") << ".csv";
+    return (log_dir / name.str()).string();
+}
 
 // ─── Forward declaration ──────────────────────────────────────────────────────
 void simulation(shared_ptr<SaiSimulation::SaiSimulation> sim,
@@ -119,16 +154,22 @@ int main() {
     sim->setCoeffFrictionStatic(0.6);
     sim->setCoeffFrictionDynamic(0.4);
 
-    // Get initial ball pose from simulation
-    ball_pose = sim->getObjectPose(ball_name);
-    ball_vel  = sim->getObjectVelocity(ball_name);
+    // Park ball offscreen until explicit release.
+    Affine3d parked_ball_pose = Affine3d::Identity();
+    parked_ball_pose.translation() = PARKED_BALL_POSITION;
+    sim->setObjectPose(ball_name, parked_ball_pose);
+    sim->setObjectVelocity(ball_name, Vector3d::Zero(), Vector3d::Zero());
+    ball_pose = parked_ball_pose;
+    ball_vel  = VectorXd::Zero(6);
 
     // ── Init Redis state ────────────────────────────────────────────────────
     redis_client.setEigen(JOINT_ANGLES_KEY,           q_init);
     redis_client.setEigen(JOINT_VELOCITIES_KEY,       VectorXd::Zero(dof));
     redis_client.setEigen(JOINT_TORQUES_COMMANDED_KEY, VectorXd::Zero(dof));
     redis_client.set(BALL_GRIPPED_KEY, "1");
-    redis_client.set(BALL_RELEASE_KEY, "0");
+    redis_client.set(RELEASE_TRIGGER_KEY, "0");
+    redis_client.setEigen(RELEASE_POSITION_KEY, PARKED_BALL_POSITION);
+    redis_client.setEigen(RELEASE_VELOCITY_KEY, Vector3d::Zero());
     redis_client.set(CONTROLLER_RUNNING_KEY, "0");
     redis_client.set(SCORE_KEY, "0");
 
@@ -139,7 +180,7 @@ int main() {
     thread sim_thread(simulation, sim, robot);
 
     // ── Graphics loop (main thread) ─────────────────────────────────────────
-    cout << "Visualisation window open. Launch controller_basketball in another terminal.\n";
+    cout << "Visualisation window open. Launch controller_basket in another terminal.\n";
     while (graphics->isWindowOpen() && fSimulationRunning) {
         // Update robot visual
         graphics->updateRobotGraphics(robot_name,
@@ -191,8 +232,34 @@ void simulation(shared_ptr<SaiSimulation::SaiSimulation> sim,
     double ball_z_prev      = HOOP_CENTER.z() + 1.0;  // last frame z (above hoop)
     int    score_count      = 0;
     double score_cooldown   = 0.0;                     // seconds since last score
+    bool   ball_released    = false;
 
     VectorXd q(dof), dq(dof);
+    VectorXd q_home = VectorXd::Zero(dof);
+    q_home << 0.0, -0.5, 0.0, 1.2, 0.0, 0.8, 0.0;
+
+    ofstream log_file(makeLogPath("simviz_log"));
+    log_file << fixed << setprecision(6);
+    log_file << "t,controller_running,controller_state,ball_gripped,ball_release_cmd,"
+             << "q0,q1,q2,q3,q4,q5,q6,dq0,dq1,dq2,dq3,dq4,dq5,dq6,"
+             << "ee_x,ee_y,ee_z,ee_vx,ee_vy,ee_vz,"
+             << "ball_x,ball_y,ball_z,ball_vx,ball_vy,ball_vz,score\n";
+
+    const fs::path trajectory_path = fs::path(BASKETBALL_FOLDER) / "logs" / "ball_trajectory_actual.csv";
+    ofstream trajectory_log(trajectory_path.string(), ios::out | ios::trunc);
+    trajectory_log << fixed << setprecision(6);
+    trajectory_log << "sim_t,time_since_release,"
+                   << "release_x,release_y,release_z,"
+                   << "release_vx,release_vy,release_vz,"
+                   << "pred_x,pred_y,pred_z,"
+                   << "ball_x,ball_y,ball_z,"
+                   << "ball_vx,ball_vy,ball_vz,"
+                   << "hoop_x,hoop_y,hoop_z,"
+                   << "miss_to_predicted,miss_to_hoop\n";
+
+    double release_time = -1.0;
+    Vector3d release_position = Vector3d::Zero();
+    Vector3d release_velocity = Vector3d::Zero();
 
     while (fSimulationRunning) {
         timer.waitForNextLoop();
@@ -200,6 +267,20 @@ void simulation(shared_ptr<SaiSimulation::SaiSimulation> sim,
 
         // ── Read commanded torques ─────────────────────────────────────────
         VectorXd cmd_torques = redis_client.getEigen(JOINT_TORQUES_COMMANDED_KEY);
+
+        q  = sim->getJointPositions(robot_name);
+        dq = sim->getJointVelocities(robot_name);
+        robot->setQ(q);
+        robot->setDq(dq);
+        robot->updateModel();
+
+        // Before the controller starts, keep the robot near its initial ready
+        // posture so it does not sag into the joint limits under gravity.
+        if (safeRedisGet(redis_client, CONTROLLER_RUNNING_KEY, "0") != "1") {
+            const VectorXd q_err = q_home - q;
+            cmd_torques = robot->jointGravityVector() + 50.0 * q_err - 12.0 * dq;
+        }
+
         {
             lock_guard<mutex> lock(mutex_torques);
             sim->setJointTorques(robot_name, cmd_torques + ui_torques);
@@ -224,66 +305,55 @@ void simulation(shared_ptr<SaiSimulation::SaiSimulation> sim,
         // ── End-effector kinematics ────────────────────────────────────────
         // position() and J() use the flange link + local offset to ball centre
         Vector3d ee_pos = robot->position("flange", BALL_IN_FLANGE);
-        Matrix3d ee_rot = robot->rotation("flange");
         MatrixXd J      = robot->J("flange", BALL_IN_FLANGE);  // 6×dof
         Vector3d ee_lin_vel = (J * dq).head(3);
-        Vector3d ee_ang_vel = (J * dq).tail(3);
 
         redis_client.setEigen(EE_POSITION_KEY, ee_pos);
         redis_client.setEigen(EE_VELOCITY_KEY, ee_lin_vel);
 
-        // ── Ball grip / release logic ──────────────────────────────────────
-        bool gripped = (redis_client.get(BALL_GRIPPED_KEY) == "1");
-        bool do_release = (redis_client.get(BALL_RELEASE_KEY) == "1");
-
-        if (gripped) {
-            // ── GRIPPED: teleport ball to end-effector each step ────────────
-            // Build pose: position = EE world pos, orientation = EE orientation
+        // ── Ball release plumbing ──────────────────────────────────────────
+        const bool do_release = (safeRedisGet(redis_client, RELEASE_TRIGGER_KEY, "0") == "1");
+        if (!ball_released) {
             Affine3d desired_pose = Affine3d::Identity();
-            desired_pose.translation() = ee_pos;
-            desired_pose.linear()      = ee_rot;
-
-            // Override ball position in simulation
-            // Note: SaiSimulation exposes setObjectPose() for dynamic objects.
-            // If your version uses a different API, check SaiSimulation.h.
+            desired_pose.translation() = PARKED_BALL_POSITION;
             sim->setObjectPose(ball_name, desired_pose);
-
-            // Zero velocity so ball tracks EE smoothly (velocity set below at release)
-            VectorXd zero_vel = VectorXd::Zero(6);
-            sim->setObjectVelocity(ball_name, zero_vel);
-
-            if (do_release) {
-                // ── RELEASE: apply EE velocity to ball and let physics run ──
-                cout << "\n[simviz] BALL RELEASED!\n";
-                cout << "  EE position  : " << ee_pos.transpose() << "\n";
-                cout << "  EE velocity  : " << ee_lin_vel.transpose() << "\n";
-                cout << "  Speed        : " << ee_lin_vel.norm() << " m/s\n";
-
-                // Compute release angle from horizontal (XZ plane)
-                double speed = ee_lin_vel.norm();
-                if (speed > 0.01) {
-                    double angle_deg = atan2(ee_lin_vel.z(),
-                                            ee_lin_vel.head(2).norm()) * 180.0 / M_PI;
-                    cout << "  Launch angle : " << angle_deg << "°\n";
-                }
-
-                // Set ball velocity to current EE velocity
-                // SaiSimulation velocity convention: [omega_x, omega_y, omega_z, vx, vy, vz]
-                // (check your SaiSimulation.h — may be [v, omega] in some versions)
-                VectorXd release_vel(6);
-                release_vel << ee_ang_vel, ee_lin_vel;  // [omega; v] convention
-                sim->setObjectVelocity(ball_name, release_vel);
-
-                // Update grip flags
-                redis_client.set(BALL_GRIPPED_KEY, "0");
-                redis_client.set(BALL_RELEASE_KEY, "0");
-                ball_gripped = false;
-
-                // Re-enable gravity on the ball (if disabled)
-                // sim->setObjectGravity(ball_name, true);  // uncomment if needed
-            }
+            sim->setObjectVelocity(ball_name, Vector3d::Zero(), Vector3d::Zero());
         }
-        // else: ball is free — physics handles everything.
+
+        if (do_release && !ball_released) {
+            const Vector3d release_pos = redis_client.getEigen(RELEASE_POSITION_KEY);
+            const Vector3d release_vel = redis_client.getEigen(RELEASE_VELOCITY_KEY);
+            const Affine3d pre_release_pose = sim->getObjectPose(ball_name);
+
+            cout << "\n[simviz] Release trigger received\n";
+            cout << "  Ball pose before release : " << pre_release_pose.translation().transpose() << "\n";
+            cout << "  release pos from Redis   : " << release_pos.transpose() << "\n";
+            cout << "  release vel from Redis   : " << release_vel.transpose() << "\n";
+
+            Affine3d release_pose = Affine3d::Identity();
+            release_pose.translation() = release_pos;
+            sim->setObjectPose(ball_name, release_pose);
+            sim->setObjectVelocity(ball_name, release_vel, Vector3d::Zero());
+
+            const Affine3d applied_pose = sim->getObjectPose(ball_name);
+            const VectorXd applied_twist = sim->getObjectVelocity(ball_name);
+            cout << "SIMVIZ BALL RELEASE APPLIED\n";
+            cout << "  Ball pose after release  : " << applied_pose.translation().transpose() << "\n";
+            cout << "  Ball velocity applied    : " << release_vel.transpose() << "\n";
+            cout << "  Ball twist after set     : " << applied_twist.transpose() << "\n";
+            if (applied_twist.size() >= 3) {
+                cout << "  Ball linear vel head(3)  : " << applied_twist.head(3).transpose() << "\n";
+            }
+
+            release_time = elapsed;
+            release_position = release_pos;
+            release_velocity = release_vel;
+
+            ball_released = true;
+            ball_gripped = false;
+            redis_client.set(BALL_GRIPPED_KEY, "0");
+            redis_client.set(RELEASE_TRIGGER_KEY, "0");
+        }
 
         // ── Read ball pose & velocity from simulation ──────────────────────
         Affine3d  bp  = sim->getObjectPose(ball_name);
@@ -295,12 +365,38 @@ void simulation(shared_ptr<SaiSimulation::SaiSimulation> sim,
             ball_vel  = bv;
         }
 
+        Vector3d ball_linear_velocity = Vector3d::Zero();
+        if (bv.size() >= 3) {
+            ball_linear_velocity = bv.head(3);
+        }
+
         redis_client.setEigen(BALL_POSITION_KEY, bp.translation());
+        redis_client.setEigen(BALL_VELOCITY_KEY, ball_linear_velocity);
+
+        if (ball_released && release_time >= 0.0) {
+            const double time_since_release = elapsed - release_time;
+            if (time_since_release <= 2.0) {
+                const Vector3d predicted_ball_pos =
+                    release_position + release_velocity * time_since_release +
+                    0.5 * GRAVITY * time_since_release * time_since_release;
+                const Vector3d actual_ball_pos = bp.translation();
+                trajectory_log << elapsed << ','
+                               << time_since_release << ','
+                               << release_position.x() << ',' << release_position.y() << ',' << release_position.z() << ','
+                               << release_velocity.x() << ',' << release_velocity.y() << ',' << release_velocity.z() << ','
+                               << predicted_ball_pos.x() << ',' << predicted_ball_pos.y() << ',' << predicted_ball_pos.z() << ','
+                               << actual_ball_pos.x() << ',' << actual_ball_pos.y() << ',' << actual_ball_pos.z() << ','
+                               << ball_linear_velocity.x() << ',' << ball_linear_velocity.y() << ',' << ball_linear_velocity.z() << ','
+                               << HOOP_CENTER.x() << ',' << HOOP_CENTER.y() << ',' << HOOP_CENTER.z() << ','
+                               << (actual_ball_pos - predicted_ball_pos).norm() << ','
+                               << (actual_ball_pos - HOOP_CENTER).norm() << '\n';
+            }
+        }
 
         // ── Score detection ────────────────────────────────────────────────
         // Ball "scores" when its centre passes through the hoop plane (z=3.05)
         // moving downward, within SCORE_RADIUS of hoop centre.
-        if (!gripped) {
+        if (ball_released) {
             score_cooldown = max(0.0, score_cooldown - dt);
 
             Vector3d bpos = bp.translation();
@@ -328,9 +424,32 @@ void simulation(shared_ptr<SaiSimulation::SaiSimulation> sim,
         } else {
             ball_z_prev = HOOP_CENTER.z() + 1.0;  // reset while gripped
         }
+
+        const string controller_running = safeRedisGet(redis_client, CONTROLLER_RUNNING_KEY, "0");
+        const string controller_state = safeRedisGet(redis_client, CONTROLLER_STATE_KEY, "-1");
+
+        log_file << elapsed << ','
+                 << (controller_running == "1" ? 1 : 0) << ','
+                 << controller_state << ','
+                 << (ball_released ? 0 : 1) << ','
+                 << (do_release ? 1 : 0);
+        for (int i = 0; i < q.size(); ++i) {
+            log_file << ',' << q(i);
+        }
+        for (int i = 0; i < dq.size(); ++i) {
+            log_file << ',' << dq(i);
+        }
+        log_file << ','
+                 << ee_pos.x() << ',' << ee_pos.y() << ',' << ee_pos.z() << ','
+                 << ee_lin_vel.x() << ',' << ee_lin_vel.y() << ',' << ee_lin_vel.z() << ','
+                 << bp.translation().x() << ',' << bp.translation().y() << ',' << bp.translation().z() << ','
+                 << ball_linear_velocity.x() << ',' << ball_linear_velocity.y() << ',' << ball_linear_velocity.z() << ','
+                 << score_count << '\n';
     }
 
     timer.stop();
     cout << "\n[simviz] Simulation ended.\n";
     timer.printInfoPostRun();
+    log_file.close();
+    trajectory_log.close();
 }

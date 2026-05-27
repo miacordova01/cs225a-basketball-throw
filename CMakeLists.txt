@@ -4,11 +4,12 @@
 #
 # How to build (from the cs225a build directory):
 #   cmake ..
-#   make simviz_basketball controller_basketball
+#   make simviz_basket controller_basket
 #
 # How to run:
-#   Terminal 1:  ./simviz_basketball
-#   Terminal 2:  ./controller_basketball
+#   Launch from cs225a/project_starter/basket so relative asset paths resolve:
+#   Terminal 1:  ~/cs225_wd/cs225a/bin/basket/simviz_basket
+#   Terminal 2:  ~/cs225_wd/cs225a/bin/basket/controller_basket
 # ============================================================
 
 # ── Define the project folder path so C++ code can find world/robot files ──
@@ -22,20 +23,20 @@ add_definitions(-DROBOT_FILES_FOLDER="${BASKETBALL_FOLDER}")
 
 # ── Output directory ────────────────────────────────────────────────────────
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY
-    ${CS225A_BINARY_DIR}/basketball_throw)
+    ${CS225A_BINARY_DIR}/basket)
 
 # ── Executables ─────────────────────────────────────────────────────────────
-ADD_EXECUTABLE(simviz_basketball
+ADD_EXECUTABLE(simviz_basket
     simviz.cpp
     ${CS225A_COMMON_SOURCE})
 
-ADD_EXECUTABLE(controller_basketball
+ADD_EXECUTABLE(controller_basket
     controller.cpp
     ${CS225A_COMMON_SOURCE})
 
 # ── Link against SAI / cs225a common libraries ───────────────────────────────
-TARGET_LINK_LIBRARIES(simviz_basketball
+TARGET_LINK_LIBRARIES(simviz_basket
     ${CS225A_COMMON_LIBRARIES})
 
-TARGET_LINK_LIBRARIES(controller_basketball
+TARGET_LINK_LIBRARIES(controller_basket
     ${CS225A_COMMON_LIBRARIES})

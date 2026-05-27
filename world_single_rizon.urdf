@@ -3,7 +3,7 @@
 <world name="demo_world" gravity="0.0 0.0 -9.81">
 
 	<robot name="Rizon4s">
-		<model dir="${ROBOT_FILES_FOLDER}" path="Rizon4s.urdf" name="Rizon4s" />
+		<model dir="." path="Rizon4s.urdf" name="Rizon4s" />
 	</robot>
 
 	<static_object name="Floor">

@@ -5,15 +5,15 @@
      Rizon4s arm with 4-finger gripper throws basketball into hoop.
 
      Run order:
-       1. simviz_basketball   (handles physics + ball attach/release)
-       2. controller_basketball (joint-space throwing controller)
+       1. simviz_basket   (handles physics + ball attach/release)
+       2. controller_basket (joint-space throwing controller)
 
      World file: world_basketball.urdf
      Robot file: Rizon4s_gripper.urdf
      ================================================================ -->
 
 <simvizConfiguration
-    worldFilePath="${WORLD_FILES_FOLDER}/world_basketball.urdf">
+    worldFilePath="world_basketball.urdf">
 
     <simParameters
         frictionCoefficient="0.6"
@@ -32,7 +32,7 @@
 </simvizConfiguration>
 
 <robotControlConfiguration robotName="Rizon4s"
-    robotModelFile="${ROBOT_FILES_FOLDER}/Rizon4s_gripper.urdf">
+    robotModelFile="Rizon4s_gripper.urdf">
 
     <logger logFolderName="log_files/basketball_throw/controllers"
         enabledAtStartup="false"

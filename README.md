@@ -28,39 +28,57 @@ The ball is then a free rigid body under gravity and travels to the hoop at (4.0
 
 ## Setup
 
-1. **Drop this folder** into `cs225a/project_starter/basketball_throw/`
+1. **Drop this folder** into `cs225a/project_starter/basket/`
 
 2. **Add the subdirectory** to `cs225a/project_starter/CMakeLists.txt`:
    ```cmake
-   add_subdirectory(basketball_throw)
+   add_subdirectory(basket)
    ```
 
 3. **Create a mesh symlink** so the URDF can find the Rizon4s visual meshes:
    ```bash
    ln -sf /path/to/cs225a/urdf_models/flexiv/meshes/rizon4s \
-          cs225a/project_starter/basketball_throw/rizon4s
+          cs225a/project_starter/basket/rizon4s
    ```
 
 4. **Build** from the cs225a build directory:
    ```bash
    cd cs225a/build
    cmake ..
-   make simviz_basketball controller_basketball
+   make simviz_basket controller_basket
    ```
 
 ## Running
 
-Open two terminals from the cs225a build directory:
+Open two terminals from `cs225a/project_starter/basket`:
 
 **Terminal 1 — simulation + visualization:**
 ```bash
-./basketball_throw/simviz_basketball
+cd ~/cs225_wd/cs225a/project_starter/basket
+~/cs225_wd/cs225a/bin/basket/simviz_basket
 ```
 
 **Terminal 2 — controller (after the window opens):**
 ```bash
-./basketball_throw/controller_basketball
+cd ~/cs225_wd/cs225a/project_starter/basket
+~/cs225_wd/cs225a/bin/basket/controller_basket
 ```
+
+## Debug Logging
+
+Each run writes CSV logs to `cs225a/project_starter/basket/logs/`:
+
+- `controller_log_YYYYMMDD_HHMMSS.csv`
+- `simviz_log_YYYYMMDD_HHMMSS.csv`
+
+To plot the latest run:
+
+```bash
+cd ~/cs225_wd/cs225a/project_starter/basket
+python3 plot_logs.py
+```
+
+The plotting script expects `matplotlib` and `pandas`.
 
 ## File overview
 

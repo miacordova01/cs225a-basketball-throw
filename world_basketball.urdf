@@ -14,15 +14,15 @@
 
   <!-- ===================== ROBOT ===================== -->
   <robot name="Rizon4s">
-    <model dir="${ROBOT_FILES_FOLDER}" path="Rizon4s_gripper.urdf" name="Rizon4s" />
+    <model dir="." path="Rizon4s_gripper.urdf" name="Rizon4s" />
     <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
   </robot>
 
   <!-- ===================== BASKETBALL ===================== -->
   <!-- NBA: circumference 74.9cm → radius 0.119m ≈ 0.12m, mass 0.623kg -->
-  <!-- Initial position will be overridden by simviz to match gripper EE  -->
+  <!-- Park offscreen at startup; simviz will move it into play only on release. -->
   <dynamic_object name="Basketball">
-    <origin xyz="0.4 0.0 1.6" rpy="0 0 0" />
+    <origin xyz="0.0 0.0 -10.0" rpy="0 0 0" />
     <inertial>
       <origin xyz="0.0 0.0 0.0" rpy="0 0 0" />
       <mass value="0.623" />
@@ -48,7 +48,8 @@
   </dynamic_object>
 
   <!-- ===================== HOOP ASSEMBLY ===================== -->
-  <!-- All hoop geometry is static. Hoop center: (4.0, 0.0, 3.05) -->
+  <!-- Canonical hoop center used by controller + simviz: (4.0, 0.0, 3.05). -->
+  <!-- The rim posts below are placed symmetrically around this world-frame center. -->
 
   <!-- Support Pole: 4.5m behind hoop center, floor to 2.75m -->
   <static_object name="HoopPole">

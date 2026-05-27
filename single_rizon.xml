@@ -1,7 +1,7 @@
 <redisConfiguration namespacePrefix="opensai" />
 
 <simvizConfiguration
-	worldFilePath="${WORLD_FILES_FOLDER}/world_single_rizon.urdf">
+	worldFilePath="world_single_rizon.urdf">
 
 	<simParameters frictionCoefficient="0.5" />
 
@@ -15,7 +15,7 @@
 </simvizConfiguration>
 
 <robotControlConfiguration robotName="Rizon4s"
-	robotModelFile="${ROBOT_FILES_FOLDER}/Rizon4s.urdf">
+	robotModelFile="Rizon4s.urdf">
 
 	<logger logFolderName="log_files/single_rizon/controllers"
 		enabledAtStartup="true"
