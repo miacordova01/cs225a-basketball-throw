@@ -1,0 +1,22 @@
+ISO 9409-1-50-4-M6  hole pattern (robot-facing face, z = 0)
+============================================================
+
+Pilot bore     : Ø25.0 mm  depth 3.0 mm  (H7 fit)
+Bolt circle    : Ø40.0 mm  (4× M6 clearance holes Ø6.5 mm through)
+Adapter plate  : Ø70.0 mm OD  ×  10.0 mm thick
+
+M6 hole centres (x, y)  [mm]
+  Hole 1: (+14.14, +14.14)
+  Hole 2: (-14.14, +14.14)
+  Hole 3: (-14.14, -14.14)
+  Hole 4: (+14.14, -14.14)
+
+Locating pin   : Ø5 mm at 0° on BCD (x=+20.0, y=0.0)
+
+--- Bowl geometry ---
+Bowl inner R   : 64.5 mm  (ball R 63.5 + 1.0 mm clearance)
+Bowl outer R   : 69.5 mm  (5 mm wall)
+Bowl depth     : 64.5 mm  (full hemisphere)
+Opening Ø      : 129.0 mm  at equator
+Sphere centre  : 74.5 mm from flange face
+Ball centre    : 74.5 mm from flange  →  BALL_IN_FLANGE = (0, 0, 0.0745)
