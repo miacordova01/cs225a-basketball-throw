@@ -153,90 +153,80 @@
 
   <!-- ======================== FLANGE + PERPENDICULAR CRADLE ========================
        Bowl axis is perpendicular to the flange z-axis (opening faces +x).
-       Primitive approximation: stacked cylinders oriented along the x-axis.
+       Ball centre: (0, 0, Z_C) where Z_C = 110 mm.
 
-       Bowl outer profile at each x slice (sphere centre at origin for clarity):
-         x(phi) = -R_out·cos(phi)  [from -R_out to 0]
-         r(phi) =  R_out·sin(phi)  [from 0 to R_out]
+       External L-shaped bracket — bowl interior completely clear:
+         Horizontal arm: z=20 mm, x=0..-79.5 mm   (runs UNDER the bowl)
+         Vertical arm:   x=-79.5 mm, z=10..110 mm  (runs up the BACK)
+         Clearance: arm top at z=30 mm; bowl bottom-in-z at 40.5 mm.
 
-       Slices used (x offset from flange, r = outer radius at that x):
-         x=-0.0695  r=0.000  (closed end, bowl bottom)
-         x=-0.055   r=0.041
-         x=-0.040   r=0.056
-         x=-0.025   r=0.064
-         x=-0.010   r=0.068
-         x= 0.000   r=0.0695 (equatorial rim, the opening)
-
-       Each cylinder is oriented along the x-axis (rpy="0 1.5708 0").
-       Centre of each cylinder at (x_mid, 0, Z_C) in flange frame.
+       Bowl approximated as stacked cylinders along x-axis (rpy="0 pi/2 0").
        ========================================================================= -->
   <link name="flange">
     <inertial>
       <mass value="0.35" />
-      <!-- CoM shifted toward bowl (in +x... wait bowl is -x side, centre at z=0.0745) -->
-      <origin rpy="0 0 0" xyz="-0.020 0.0 0.050" />
-      <inertia ixx="0.0010" ixy="0.0" ixz="0.0"
-               iyy="0.0010" iyz="0.0" izz="0.0006" />
+      <origin rpy="0 0 0" xyz="-0.040 0.0 0.064" />
+      <inertia ixx="0.0012" ixy="0.0" ixz="0.0"
+               iyy="0.0012" iyz="0.0" izz="0.0007" />
     </inertial>
 
-    <!-- Adapter plate — same ISO 9409-1-50-4-M6 disk -->
+    <!-- Adapter plate — ISO 9409-1-50-4-M6 disk -->
     <visual>
       <origin xyz="0 0 0.005" rpy="0 0 0"/>
       <geometry><cylinder radius="0.035" length="0.010"/></geometry>
       <material name="cradle_plate"><color rgba="0.55 0.55 0.60 1.0"/></material>
     </visual>
 
-    <!-- Vertical post: from plate top (z=0.010) to bowl centre height (z=0.0745) -->
+    <!-- Horizontal arm: runs UNDER the bowl at z=20 mm
+         From (0,0,0.020) to (-0.0795,0,0.020) — arm top at z=30 mm, bowl bottom at z=40.5 mm -->
     <visual>
-      <origin xyz="0 0 0.0423" rpy="0 0 0"/>
-      <geometry><cylinder radius="0.010" length="0.0645"/></geometry>
+      <origin xyz="-0.03975 0 0.020" rpy="0 1.5707963 0"/>
+      <geometry><cylinder radius="0.010" length="0.0795"/></geometry>
       <material name="cradle_dark"><color rgba="0.18 0.18 0.20 1.0"/></material>
     </visual>
 
-    <!-- Horizontal arm: from post top (0,0,Z_C) to bowl bottom (-R_OUT,0,Z_C)
-         Centre at (-R_OUT/2, 0, Z_C) = (-0.03475, 0, 0.0745), length=R_OUT=0.0695
-         Oriented along x-axis: rpy="0 pi/2 0" -->
+    <!-- Vertical arm: runs up the BACK of the bowl at x=-79.5 mm
+         From (-0.0795,0,0.010) to (-0.0795,0,0.110) — inner face touches bowl apex -->
     <visual>
-      <origin xyz="-0.03475 0 0.0745" rpy="0 1.5707963 0"/>
-      <geometry><cylinder radius="0.010" length="0.0695"/></geometry>
+      <origin xyz="-0.0795 0 0.060" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.010" length="0.100"/></geometry>
       <material name="cradle_dark"/>
     </visual>
 
     <!-- Bowl slices — cylinders along x-axis, rpy="0 pi/2 0"
-         Each centred at (x_mid, 0, Z_C), representing the outer profile ring.
-         Slice heights (length along x) are 15 mm each. -->
+         Each centred at (x_mid, 0, 0.110), representing the outer profile ring. -->
 
     <!-- Slice 1: x = -0.0695..-0.055 (near closed end), r_mid≈0.022, len=0.0145 -->
     <visual>
-      <origin xyz="-0.0620 0 0.0745" rpy="0 1.5707963 0"/>
+      <origin xyz="-0.0620 0 0.110" rpy="0 1.5707963 0"/>
       <geometry><cylinder radius="0.022" length="0.0145"/></geometry>
       <material name="cradle_dark"/>
     </visual>
 
     <!-- Slice 2: x = -0.055..-0.040, r_mid≈0.048, len=0.015 -->
     <visual>
-      <origin xyz="-0.0475 0 0.0745" rpy="0 1.5707963 0"/>
+      <origin xyz="-0.0475 0 0.110" rpy="0 1.5707963 0"/>
       <geometry><cylinder radius="0.048" length="0.015"/></geometry>
       <material name="cradle_dark"/>
     </visual>
 
     <!-- Slice 3: x = -0.040..-0.025, r_mid≈0.060, len=0.015 -->
     <visual>
-      <origin xyz="-0.0325 0 0.0745" rpy="0 1.5707963 0"/>
+      <origin xyz="-0.0325 0 0.110" rpy="0 1.5707963 0"/>
       <geometry><cylinder radius="0.060" length="0.015"/></geometry>
       <material name="cradle_dark"/>
     </visual>
 
     <!-- Slice 4: x = -0.025..-0.010, r_mid≈0.066, len=0.015 -->
     <visual>
-      <origin xyz="-0.0175 0 0.0745" rpy="0 1.5707963 0"/>
+      <origin xyz="-0.0175 0 0.110" rpy="0 1.5707963 0"/>
       <geometry><cylinder radius="0.066" length="0.015"/></geometry>
       <material name="cradle_dark"/>
     </visual>
 
     <!-- Slice 5: equatorial rim, x = -0.010..0.000, r=0.0695, len=0.010 -->
     <visual>
-      <origin xyz="-0.005 0 0.0745" rpy="0 1.5707963 0"/>
+      <origin xyz="-0.005 0 0.110" rpy="0 1.5707963 0"/>
       <geometry><cylinder radius="0.0695" length="0.010"/></geometry>
       <material name="cradle_rim"><color rgba="0.22 0.22 0.25 1.0"/></material>
     </visual>
